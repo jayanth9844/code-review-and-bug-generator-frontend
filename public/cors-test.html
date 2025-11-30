@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CORS Test - Updated</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 900px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #0a0a0f;
+            color: #fff;
+        }
+
+        .test-box {
+            background: #16213e;
+            padding: 25px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+        }
+
+        button {
+            background: #6366f1;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            margin-right: 10px;
+        }
+
+        button:hover {
+            background: #4f46e5;
+        }
+
+        .result {
+            margin-top: 20px;
+            padding: 20px;
+            border-radius: 8px;
+            background: #0a0a0f;
+            font-family: 'Courier New', monospace;
+        }
+
+        .success {
+            border-left: 5px solid #10b981;
+            background: rgba(16, 185, 129, 0.1);
+        }
+
+        .error {
+            border-left: 5px solid #ef4444;
+            background: rgba(239, 68, 68, 0.1);
+        }
+
+        pre {
+            overflow-x: auto;
+            background: #000;
+            padding: 15px;
+            border-radius: 8px;
+            font-size: 13px;
+        }
+
+        h1 {
+            color: #a78bfa;
+            margin-bottom: 10px;
+        }
+
+        h2 {
+            color: #60a5fa;
+            margin-top: 0;
+        }
+
+        .status {
+            display: inline-block;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: bold;
+        }
+
+        .status.checking {
+            background: #fbbf24;
+            color: #000;
+        }
+
+        .status.success {
+            background: #10b981;
+            color: #fff;
+        }
+
+        .status.failed {
+            background: #ef4444;
+            color: #fff;
+        }
+    </style>
+</head>
+
+<body>
+    <h1>🔧 Backend CORS Test (Updated)</h1>
+    <p>Testing backend after CORS fix deployment</p>
+
+    <div class="test-box">
+        <h2>✅ Quick Test - Does it work now?</h2>
+        <button onclick="quickTest()">🚀 Test Now</button>
+        <div id="quick-result"></div>
+    </div>
+
+    <div class="test-box">
+        <h2>🔍 Detailed Analysis</h2>
+        <button onclick="testHealthWithDetails()">Test Health Endpoint</button>
+        <button onclick="testAnalyzeWithDetails()">Test Analyze Endpoint</button>
+        <div id="detailed-result"></div>
+    </div>
+
+    <script>
+        const API_BASE = 'https://code-review-and-bug-generator-backend-2.onrender.com';
+
+        function showResult(elementId, className, html) {
+            document.getElementById(elementId).innerHTML = html;
+        }
+
+        async function quickTest() {
+            showResult('quick-result', '', '<div class="result"><p><span class="status checking">⏳ TESTING...</span></p><p>Checking if CORS is now working...</p></div>');
+
+            try {
+                const response = await fetch(`${API_BASE}/health`, {
+                    method: 'GET',
+                    headers: { 'Content-Type': 'application/json' }
+                });
+
+                const data = await response.json();
+                const corsHeader = response.headers.get('access-control-allow-origin');
+
+                if (corsHeader === '*' || corsHeader) {
+                    showResult('quick-result', '', `
+                        <div class="result success">
+                            <h3>🎉 <span class="status success">SUCCESS!</span></h3>
+                            <p><strong>CORS is now working!</strong></p>
+                            <p>✅ Backend Response: ${JSON.stringify(data)}</p>
+                            <p>✅ CORS Header: <code>${corsHeader}</code></p>
+                            <p><strong style="color: #10b981;">Your frontend should work now! Go test the analyze page!</strong></p>
+                        </div>
+                    `);
+                } else {
+                    showResult('quick-result', '', `
+                        <div class="result error">
+                            <h3>⚠️ <span class="status failed">CORS NOT SET</span></h3>
+                            <p>Backend responded but CORS header is missing:</p>
+                            <p>CORS Header: <code>${corsHeader || 'null/missing'}</code></p>
+                            <p><strong>Action needed:</strong> Wait 1-2 more minutes for Render deployment to complete, then refresh and test again.</p>
+                        </div>
+                    `);
+                }
+            } catch (error) {
+                showResult('quick-result', '', `
+                    <div class="result error">
+                        <h3>❌ <span class="status failed">FAILED</span></h3>
+                        <p><strong>Error:</strong> ${error.message}</p>
+                        <p>This could mean:</p>
+                        <ul>
+                            <li>CORS is still not configured (wait for deployment)</li>
+                            <li>Backend is down</li>
+                            <li>Network issue</li>
+                        </ul>
+                    </div>
+                `);
+            }
+        }
+
+        async function testHealthWithDetails() {
+            showResult('detailed-result', '', '<div class="result"><p>⏳ Testing health endpoint...</p></div>');
+
+            try {
+                const response = await fetch(`${API_BASE}/health`, {
+                    method: 'GET',
+                    headers: { 'Content-Type': 'application/json' }
+                });
+
+                const data = await response.json();
+                const headers = {
+                    'access-control-allow-origin': response.headers.get('access-control-allow-origin'),
+                    'access-control-allow-methods': response.headers.get('access-control-allow-methods'),
+                    'access-control-allow-headers': response.headers.get('access-control-allow-headers'),
+                };
+
+                showResult('detailed-result', '', `
+                    <div class="result success">
+                        <h3>✅ Health Check Successful</h3>
+                        <p><strong>Response:</strong></p>
+                        <pre>${JSON.stringify(data, null, 2)}</pre>
+                        <p><strong>CORS Headers:</strong></p>
+                        <pre>${JSON.stringify(headers, null, 2)}</pre>
+                    </div>
+                `);
+            } catch (error) {
+                showResult('detailed-result', '', `
+                    <div class="result error">
+                        <h3>❌ Failed</h3>
+                        <p>${error.message}</p>
+                    </div>
+                `);
+            }
+        }
+
+        async function testAnalyzeWithDetails() {
+            showResult('detailed-result', '', '<div class="result"><p>⏳ Testing analyze endpoint...</p></div>');
+
+            try {
+                const response = await fetch(`${API_BASE}/api/analyze-code`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        code: 'def divide(a, b):\n    return a / b',
+                        api_key: null
+                    })
+                });
+
+                const data = await response.json();
+
+                showResult('detailed-result', '', `
+                    <div class="result success">
+                        <h3>✅ Analyze Endpoint Working!</h3>
+                        <p><strong>Status:</strong> ${data.status}</p>
+                        <p><strong>Issues Found:</strong> ${data.total_issues}</p>
+                        <pre>${JSON.stringify(data, null, 2)}</pre>
+                    </div>
+                `);
+            } catch (error) {
+                showResult('detailed-result', '', `
+                    <div class="result error">
+                        <h3>❌ Failed</h3>
+                        <p>${error.message}</p>
+                    </div>
+                `);
+            }
+        }
+
+        // Auto-run quick test on load
+        window.addEventListener('load', () => {
+            setTimeout(quickTest, 500);
+        });
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Backend API Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #1a1a2e;
+            color: #fff;
+        }
+        .test-box {
+            background: #16213e;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+        button {
+            background: #6366f1;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin-right: 10px;
+        }
+        button:hover {
+            background: #4f46e5;
+        }
+        .result {
+            margin-top: 15px;
+            padding: 15px;
+            border-radius: 5px;
+            background: #0a0a0f;
+        }
+        .success { border-left: 4px solid #10b981; }
+        .error { border-left: 4px solid #ef4444; }
+        pre {
+            overflow-x: auto;
+            background: #000;
+            padding: 10px;
+            border-radius: 5px;
+        }
+    </style>
+</head>
+<body>
+    <h1>🔧 Backend API Connectivity Test</h1>
+    
+    <div class="test-box">
+        <h2>Test 1: Health Check</h2>
+        <p>This tests if the backend is running and accessible</p>
+        <button onclick="testHealth()">Test Health Endpoint</button>
+        <div id="health-result"></div>
+    </div>
+
+    <div class="test-box">
+        <h2>Test 2: CORS Test</h2>
+        <p>This tests if CORS is properly configured</p>
+        <button onclick="testCORS()">Test CORS</button>
+        <div id="cors-result"></div>
+    </div>
+
+    <div class="test-box">
+        <h2>Test 3: Analyze Code API</h2>
+        <p>This tests the actual analyze endpoint</p>
+        <button onclick="testAnalyze()">Test Analyze Endpoint</button>
+        <div id="analyze-result"></div>
+    </div>
+
+    <script>
+        const API_BASE = 'https://code-review-and-bug-generator-backend-2.onrender.com';
+
+        function showResult(elementId, success, message, data = null) {
+            const element = document.getElementById(elementId);
+            const className = success ? 'success' : 'error';
+            let html = `<div class="result ${className}">
+                <strong>${success ? '✅ Success' : '❌ Error'}</strong>
+                <p>${message}</p>`;
+            
+            if (data) {
+                html += `<pre>${JSON.stringify(data, null, 2)}</pre>`;
+            }
+            
+            html += '</div>';
+            element.innerHTML = html;
+        }
+
+        async function testHealth() {
+            const resultId = 'health-result';
+            showResult(resultId, null, '⏳ Testing health endpoint...');
+            
+            try {
+                const response = await fetch(`${API_BASE}/health`, {
+                    method: 'GET',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    }
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    showResult(resultId, true, 'Backend is running and accessible!', data);
+                } else {
+                    showResult(resultId, false, `Backend returned error: ${response.status}`, data);
+                }
+            } catch (error) {
+                showResult(resultId, false, `Failed to connect: ${error.message}`, {
+                    error: error.toString(),
+                    possibleCauses: [
+                        'Backend is not running',
+                        'CORS is not configured (most likely)',
+                        'Network connectivity issue',
+                        'Backend URL is incorrect'
+                    ]
+                });
+            }
+        }
+
+        async function testCORS() {
+            const resultId = 'cors-result';
+            showResult(resultId, null, '⏳ Testing CORS configuration...');
+            
+            try {
+                const response = await fetch(`${API_BASE}/health`, {
+                    method: 'GET',
+                    mode: 'cors',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    }
+                });
+                
+                const corsHeaders = {
+                    'Access-Control-Allow-Origin': response.headers.get('Access-Control-Allow-Origin'),
+                    'Access-Control-Allow-Methods': response.headers.get('Access-Control-Allow-Methods'),
+                    'Access-Control-Allow-Headers': response.headers.get('Access-Control-Allow-Headers'),
+                };
+                
+                if (corsHeaders['Access-Control-Allow-Origin']) {
+                    showResult(resultId, true, 'CORS is configured!', corsHeaders);
+                } else {
+                    showResult(resultId, false, 'CORS headers not found - this is the issue!', {
+                        message: 'The backend needs to set CORS headers',
+                        solution: 'Add CORS middleware to your backend (see instructions above)'
+                    });
+                }
+            } catch (error) {
+                showResult(resultId, false, 'CORS is blocking the request!', {
+                    error: error.toString(),
+                    solution: 'Your backend needs to allow requests from http://localhost:3000',
+                    fix: 'Add CORS middleware to your FastAPI backend'
+                });
+            }
+        }
+
+        async function testAnalyze() {
+            const resultId = 'analyze-result';
+            showResult(resultId, null, '⏳ Testing analyze endpoint...');
+            
+            const testCode = 'def divide(a, b):\n    return a / b';
+            
+            try {
+                const response = await fetch(`${API_BASE}/api/analyze-code`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        code: testCode,
+                        api_key: null
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (data.status === 'success') {
+                    showResult(resultId, true, `Found ${data.total_issues} issues in test code!`, data);
+                } else {
+                    showResult(resultId, false, `API returned error: ${data.error_message}`, data);
+                }
+            } catch (error) {
+                showResult(resultId, false, 'Failed to call analyze endpoint', {
+                    error: error.toString(),
+                    possibleCauses: [
+                        'CORS is blocking the request (most likely)',
+                        'Backend endpoint is not responding',
+                        'Network issue'
+                    ]
+                });
+            }
+        }
+    </script>
+</body>
+</html>
